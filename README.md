@@ -16,7 +16,8 @@ can jump straight to the implementation.
 
 ---
 
-## <span style="color:hsl(95,80%,58%)">Table of contents</span>
+<a id="table-of-contents"></a>
+## <span style="color:hsl(95,80%,58%)"><a name="h-00-table-of-contents"><img src="images/icons/heading/README/00-table-of-contents.svg" height="36" align="middle" alt="Table of contents"></a></span>
 
 1. 🚪 [The problem: why MCP traffic needs its own gateway](#1-the-problem-why-mcp-traffic-needs-its-own-gateway)
 2. 🏗️ [High-level architecture](#2-high-level-architecture)
@@ -43,7 +44,7 @@ can jump straight to the implementation.
 ---
 
 <a id="1-the-problem-why-mcp-traffic-needs-its-own-gateway"></a>
-## <span style="color:hsl(232,80%,58%)">1. 🚪 The problem: why MCP traffic needs its own gateway</span>
+## <span style="color:hsl(232,80%,58%)">1. 🚪 <a name="h-01-the-problem-why-mcp-traffic-needs-its-own-gateway"><img src="images/icons/heading/README/01-the-problem-why-mcp-traffic-needs-its-own-gateway.svg" height="36" align="middle" alt="The problem: why MCP traffic needs its own gateway"></a></span>
 
 Without a gateway, every AI application holds one MCP client per server and repeats the same
 concerns (credentials, rate limits, retries, screening) for each connection:
@@ -102,7 +103,7 @@ from whatever `listTools()` returns.
 ---
 
 <a id="2-high-level-architecture"></a>
-## <span style="color:hsl(10,80%,58%)">2. 🏗️ High-level architecture</span>
+## <span style="color:hsl(10,80%,58%)">2. 🏗️ <a name="h-02-high-level-architecture"><img src="images/icons/heading/README/02-high-level-architecture.svg" height="36" align="middle" alt="High-level architecture"></a></span>
 
 ```mermaid
 flowchart TB
@@ -176,7 +177,7 @@ tools instead of any raw client-side catalog.
 ---
 
 <a id="3-tool-aggregation-how-the-catalog-is-built"></a>
-## <span style="color:hsl(147,80%,58%)">3. 🔹 Tool aggregation: how the catalog is built</span>
+## <span style="color:hsl(147,80%,58%)">3. 🔹 <a name="h-03-tool-aggregation-how-the-catalog-is-built"><img src="images/icons/heading/README/03-tool-aggregation-how-the-catalog-is-built.svg" height="36" align="middle" alt="Tool aggregation: how the catalog is built"></a></span>
 
 `BackendRegistry` (`mcp/BackendRegistry.java`) is the piece that turns "seven independent MCP
 servers" into "one merged tool catalog":
@@ -227,7 +228,7 @@ gateway provides.
 ---
 
 <a id="4-catalog-shaping-overrides-derived-tools-tool-quality-metrics"></a>
-## <span style="color:hsl(285,80%,58%)">4. 📈 Catalog shaping: overrides, derived tools, tool-quality metrics</span>
+## <span style="color:hsl(285,80%,58%)">4. 📈 <a name="h-04-catalog-shaping-overrides-derived-tools-tool-quality-metrics"><img src="images/icons/heading/README/04-catalog-shaping-overrides-derived-tools-tool-quality-metrics.svg" height="36" align="middle" alt="Catalog shaping: overrides, derived tools, tool-quality metrics"></a></span>
 
 Three further catalog-shaping features exist, each config-driven with no backend changes
 required:
@@ -260,7 +261,7 @@ required:
 ---
 
 <a id="5-request-flow-end-to-end"></a>
-## <span style="color:hsl(62,80%,50%)">5. 🔹 Request flow, end to end</span>
+## <span style="color:hsl(62,80%,50%)">5. 🔹 <a name="h-05-request-flow-end-to-end"><img src="images/icons/heading/README/05-request-flow-end-to-end.svg" height="36" align="middle" alt="Request flow, end to end"></a></span>
 
 The sequence below traces one `tools/call` request from `llm-mcp-client` through every guard and
 routing decision described above, assuming OAuth2 is enabled and the target tool is a "write"
@@ -355,7 +356,7 @@ casually:
 ---
 
 <a id="6-security-deep-dive"></a>
-## <span style="color:hsl(200,80%,58%)">6. 🔐 Security deep dive</span>
+## <span style="color:hsl(200,80%,58%)">6. 🔐 <a name="h-06-security-deep-dive"><img src="images/icons/heading/README/06-security-deep-dive.svg" height="36" align="middle" alt="Security deep dive"></a></span>
 
 <a id="61-inbound-oauth21-who-may-call-the-gateway"></a>
 ### <span style="color:hsl(337,80%,58%)">6.1 Inbound OAuth2.1 (who may call the gateway)</span>
@@ -602,7 +603,7 @@ which can reject it without the others needing to also catch the same problem:
 ---
 
 <a id="7-resilience-circuit-breakers-retry-timeouts"></a>
-## <span style="color:hsl(220,80%,58%)">7. 🛡️ Resilience: circuit breakers, retry, timeouts</span>
+## <span style="color:hsl(220,80%,58%)">7. 🛡️ <a name="h-07-resilience-circuit-breakers-retry-timeouts"><img src="images/icons/heading/README/07-resilience-circuit-breakers-retry-timeouts.svg" height="36" align="middle" alt="Resilience: circuit breakers, retry, timeouts"></a></span>
 
 `ResilienceConfig` (`config/ResilienceConfig.java`) builds two Resilience4j registries with a
 single shared default configuration each; `CircuitBreakerRegistry.circuitBreaker(name)` /
@@ -656,7 +657,7 @@ breaker open/closed transitions per backend are visible in Prometheus/Grafana, n
 ---
 
 <a id="8-observability"></a>
-## <span style="color:hsl(357,80%,58%)">8. 📈 Observability</span>
+## <span style="color:hsl(357,80%,58%)">8. 📈 <a name="h-08-observability"><img src="images/icons/heading/README/08-observability.svg" height="36" align="middle" alt="Observability"></a></span>
 
 <ul>
 
@@ -691,7 +692,7 @@ breaker open/closed transitions per backend are visible in Prometheus/Grafana, n
 ---
 
 <a id="9-admin--management-api"></a>
-## <span style="color:hsl(135,80%,58%)">9. 🌐 Admin / management API</span>
+## <span style="color:hsl(135,80%,58%)">9. 🌐 <a name="h-09-admin-management-api"><img src="images/icons/heading/README/09-admin-management-api.svg" height="36" align="middle" alt="Admin / management API"></a></span>
 
 Two REST controllers, both mapped under `/api/v1/gateway/**` and protected by the same
 `SCOPE_gateway-invoke` authority as `/mcp/**` (the `GatewaySecurityConfig` security matcher
@@ -718,7 +719,7 @@ tools are reliable) that would otherwise mean querying seven separate services i
 ---
 
 <a id="10-error-handling"></a>
-## <span style="color:hsl(272,80%,58%)">10. ⚠️ Error handling</span>
+## <span style="color:hsl(272,80%,58%)">10. ⚠️ <a name="h-10-error-handling"><img src="images/icons/heading/README/10-error-handling.svg" height="36" align="middle" alt="Error handling"></a></span>
 
 `GlobalExceptionHandler` (`web/GlobalExceptionHandler.java`), a `@RestControllerAdvice`, gives
 the admin REST API (not the MCP JSON-RPC endpoint, which has its own JSON-RPC error shape) one
@@ -732,7 +733,7 @@ the real cause logged server-side but not leaked to the caller); `IllegalArgumen
 ---
 
 <a id="11-design-patterns-used-and-where"></a>
-## <span style="color:hsl(50,80%,50%)">11. 🏗️ Design patterns used, and where</span>
+## <span style="color:hsl(50,80%,50%)">11. 🏗️ <a name="h-11-design-patterns-used-and-where"><img src="images/icons/heading/README/11-design-patterns-used-and-where.svg" height="36" align="middle" alt="Design patterns used, and where"></a></span>
 
 | Pattern                         | Where                                                                           | Role                                                                                                                                                                         |
 |---------------------------------|---------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -748,7 +749,7 @@ the real cause logged server-side but not leaked to the caller); `IllegalArgumen
 ---
 
 <a id="12-configuration-reference"></a>
-## <span style="color:hsl(187,80%,58%)">12. 📚 Configuration reference</span>
+## <span style="color:hsl(187,80%,58%)">12. 📚 <a name="h-12-configuration-reference"><img src="images/icons/heading/README/12-configuration-reference.svg" height="36" align="middle" alt="Configuration reference"></a></span>
 
 | Property / Env Var                                                                     | Default                                                                                                                    | Description                                                                                                                                                                                    |
 |----------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -793,7 +794,7 @@ gateway needs (it shares the `org-mcp` realm with the rest of the `llm-mcp` flee
 ---
 
 <a id="13-running-it"></a>
-## <span style="color:hsl(325,80%,58%)">13. 🚀 Running it</span>
+## <span style="color:hsl(325,80%,58%)">13. 🚀 <a name="h-13-running-it"><img src="images/icons/heading/README/13-running-it.svg" height="36" align="middle" alt="Running it"></a></span>
 
 Prerequisites: JDK 27, and the parent POM `com.org.llm:super-pom` plus the `learning-bom` it
 imports installed locally, because neither is on Maven Central:
@@ -826,7 +827,7 @@ dedicated non-root `spring:spring` user, and ships its own `HEALTHCHECK` against
 `/actuator/health`.
 
 <a id="14-curl-walkthrough"></a>
-## <span style="color:hsl(102,80%,58%)">14. 🌐 curl walkthrough</span>
+## <span style="color:hsl(102,80%,58%)">14. 🌐 <a name="h-14-curl-walkthrough"><img src="images/icons/heading/README/14-curl-walkthrough.svg" height="36" align="middle" alt="curl walkthrough"></a></span>
 
 > MCP requests are JSON-RPC 2.0 over the Streamable HTTP endpoint `/mcp`. Replace `$TOKEN` with
 > a Keycloak access token carrying the `gateway-invoke` scope (see `KEYCLOAK_SETUP.md`), or omit
