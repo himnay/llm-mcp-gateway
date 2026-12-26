@@ -1,0 +1,59 @@
+flowchart TB
+    subgraph Callers["Upstream MCP Callers"]
+        Client["llm-mcp-client"]
+        IDE["IDE agent / other MCP client"]
+    end
+
+    subgraph GW["llm-mcp-gateway  (:8088)"]
+        direction TB
+        SEC["GatewaySecurityConfig<br/>OAuth2 resource server<br/>(scope + audience check)"]
+        FILTER["GatewayAuthContextFilter<br/>correlation id · acting user · rate limit"]
+        MCPSRV["spring-ai-starter-mcp-server-webmvc<br/>Streamable HTTP endpoint /mcp"]
+        PROVIDER["GatewayToolCallbackProvider<br/>(Primary ToolCallbackProvider bean)"]
+        REGISTRY["BackendRegistry<br/>connects + listTools() on startup"]
+        RESILIENT["ResilientToolCallback<br/>per tool: injection guard - rate limit -<br/>circuit breaker - retry - timeout -<br/>PII redaction - output cap - audit"]
+        DERIVED["DescriptionOverrideToolCallback /<br/>DerivedToolCallback<br/>(config-driven catalog shaping)"]
+        ADMIN["GatewayAdminController /<br/>GatewayToolQualityController<br/>/api/v1/gateway/**"]
+        HEALTH["GatewayBackendsHealthIndicator<br/>/actuator/health"]
+        CLIENTSEC["McpClientSecurityConfig<br/>per-backend outbound auth"]
+    end
+
+    subgraph Infra["Cross-cutting infrastructure"]
+        Redis[("Redis<br/>sliding-window rate limits")]
+        Keycloak["Keycloak<br/>realm: org-mcp"]
+        Otel["OTLP -> Tempo"]
+        Prom["Prometheus / Grafana"]
+    end
+
+    subgraph Backends["Backend MCP servers (Streamable HTTP)"]
+        Ticket["ticket-service :8081"]
+        Deploy["deployment-service :8082 (OAuth2)"]
+        Notif["notification-service :8083"]
+        Hr["hr-service :8084"]
+        Github["github-service :8085"]
+        Gmail["gmail-service :8086"]
+        Travel["travel-service :8087"]
+    end
+
+    Client -->|"1. JWT bearer, POST /mcp"| SEC
+    IDE -->|"1. JWT bearer, POST /mcp"| SEC
+    SEC -->|"3"| FILTER -->|"5"| MCPSRV -->|"6"| PROVIDER
+    PROVIDER --> REGISTRY
+    PROVIDER -->|"7"| RESILIENT -->|"8"| CLIENTSEC
+    RESILIENT --> DERIVED
+    FILTER -.->|"4"| Redis
+    SEC -.->|"2. JWT validation"| Keycloak
+    CLIENTSEC -.->|"9. client-credentials token"| Keycloak
+    RESILIENT -.->|"traces"| Otel
+    RESILIENT -.->|"metrics"| Prom
+    ADMIN --> REGISTRY
+    ADMIN --> PROVIDER
+    HEALTH --> REGISTRY
+
+    CLIENTSEC -->|"10. static bearer"| Ticket
+    CLIENTSEC -->|"10. static bearer"| Notif
+    CLIENTSEC -->|"10. static bearer"| Hr
+    CLIENTSEC -->|"10. static bearer"| Github
+    CLIENTSEC -->|"10. static bearer"| Gmail
+    CLIENTSEC -->|"10. static bearer"| Travel
+    CLIENTSEC -->|"10. OAuth2 client-credentials"| Deploy

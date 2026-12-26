@@ -105,67 +105,7 @@ from whatever `listTools()` returns.
 <a id="2-high-level-architecture"></a>
 ## <span style="color:hsl(10,80%,58%)">2. 🏗️ <a name="h-02-high-level-architecture"><img src="images/icons/heading/README/02-high-level-architecture.svg" height="36" align="middle" alt="High-level architecture"></a></span>
 
-```mermaid
-flowchart TB
-    subgraph Callers["Upstream MCP Callers"]
-        Client["llm-mcp-client"]
-        IDE["IDE agent / other MCP client"]
-    end
-
-    subgraph GW["llm-mcp-gateway  (:8088)"]
-        direction TB
-        SEC["GatewaySecurityConfig<br/>OAuth2 resource server<br/>(scope + audience check)"]
-        FILTER["GatewayAuthContextFilter<br/>correlation id · acting user · rate limit"]
-        MCPSRV["spring-ai-starter-mcp-server-webmvc<br/>Streamable HTTP endpoint /mcp"]
-        PROVIDER["GatewayToolCallbackProvider<br/>(Primary ToolCallbackProvider bean)"]
-        REGISTRY["BackendRegistry<br/>connects + listTools() on startup"]
-        RESILIENT["ResilientToolCallback<br/>per tool: injection guard - rate limit -<br/>circuit breaker - retry - timeout -<br/>PII redaction - output cap - audit"]
-        DERIVED["DescriptionOverrideToolCallback /<br/>DerivedToolCallback<br/>(config-driven catalog shaping)"]
-        ADMIN["GatewayAdminController /<br/>GatewayToolQualityController<br/>/api/v1/gateway/**"]
-        HEALTH["GatewayBackendsHealthIndicator<br/>/actuator/health"]
-        CLIENTSEC["McpClientSecurityConfig<br/>per-backend outbound auth"]
-    end
-
-    subgraph Infra["Cross-cutting infrastructure"]
-        Redis[("Redis<br/>sliding-window rate limits")]
-        Keycloak["Keycloak<br/>realm: org-mcp"]
-        Otel["OTLP -> Tempo"]
-        Prom["Prometheus / Grafana"]
-    end
-
-    subgraph Backends["Backend MCP servers (Streamable HTTP)"]
-        Ticket["ticket-service :8081"]
-        Deploy["deployment-service :8082 (OAuth2)"]
-        Notif["notification-service :8083"]
-        Hr["hr-service :8084"]
-        Github["github-service :8085"]
-        Gmail["gmail-service :8086"]
-        Travel["travel-service :8087"]
-    end
-
-    Client -->|"JWT bearer, POST /mcp"| SEC
-    IDE -->|"JWT bearer, POST /mcp"| SEC
-    SEC --> FILTER --> MCPSRV --> PROVIDER
-    PROVIDER --> REGISTRY
-    PROVIDER --> RESILIENT --> CLIENTSEC
-    RESILIENT --> DERIVED
-    FILTER -.-> Redis
-    SEC -.->|"JWT validation"| Keycloak
-    CLIENTSEC -.->|"client-credentials token"| Keycloak
-    RESILIENT -.->|"traces"| Otel
-    RESILIENT -.->|"metrics"| Prom
-    ADMIN --> REGISTRY
-    ADMIN --> PROVIDER
-    HEALTH --> REGISTRY
-
-    CLIENTSEC -->|"static bearer"| Ticket
-    CLIENTSEC -->|"static bearer"| Notif
-    CLIENTSEC -->|"static bearer"| Hr
-    CLIENTSEC -->|"static bearer"| Github
-    CLIENTSEC -->|"static bearer"| Gmail
-    CLIENTSEC -->|"static bearer"| Travel
-    CLIENTSEC -->|"OAuth2 client-credentials"| Deploy
-```
+<img src="images/diagrams/readme-01-high-level-architecture.jpg" width="1000" alt="High-level architecture">
 
 Everything in the `GW` box lives in this one Spring Boot service (`LlmMcpGatewayApplication`).
 There is no separate proxy process, no sidecar — the "gateway" is the Spring AI MCP *server*
@@ -267,74 +207,7 @@ The sequence below traces one `tools/call` request from `llm-mcp-client` through
 routing decision described above, assuming OAuth2 is enabled and the target tool is a "write"
 tool (subject to the stricter write-rate limit).
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant C as llm-mcp-client
-    participant Sec as GatewaySecurityConfig<br/>(OAuth2 resource server)
-    participant Filt as GatewayAuthContextFilter
-    participant Redis as Redis (rate limiter)
-    participant Srv as MCP server endpoint (/mcp)
-    participant RTC as ResilientToolCallback
-    participant Guard as PromptInjectionGuard
-    participant CB as CircuitBreaker + Retry
-    participant CliSec as McpClientSecurityConfig
-    participant KC as Keycloak (token cache)
-    participant BE as Backend MCP server
-    participant Pii as PiiRedactor
-    participant Cap as OutputSizeCapUtil
-    participant Audit as ToolAuditLog / ToolQualityRegistry
-
-    C->>Sec: POST /mcp  (JSON-RPC tools/call, Bearer JWT)
-    Sec->>Sec: validate issuer, signature,<br/>aud=mcp-gateway, scope=gateway-invoke
-    alt token invalid or missing required scope/audience
-        Sec-->>C: 401 / 403
-    end
-    Sec->>Filt: request authenticated
-    Filt->>Filt: read/generate X-Request-ID, put in MDC
-    Filt->>Filt: resolve acting user (JWT preferred_username/sub)
-    Filt->>Redis: INCR rl:mcp-gateway:{user}:{window}
-    alt over gateway.rate-limit-per-minute
-        Redis-->>Filt: count > limit
-        Filt-->>C: 429 Too Many Requests
-    end
-    Filt->>Srv: forward request (RequestContext set)
-    Srv->>RTC: dispatch to resolved ToolCallback.call(args)
-    RTC->>Guard: isInputSafe(toolInput, toolName)
-    alt injection pattern matched
-        Guard-->>RTC: false
-        RTC-->>C: error JSON, tool rejected (backend never called)
-    end
-    Guard-->>RTC: true
-    RTC->>Redis: INCR write:{user} (write-tool only)
-    alt over gateway.write-rate-limit-per-minute
-        RTC-->>C: error JSON, write rate limit exceeded
-    end
-    RTC->>CB: submit call on virtual thread, guarded by<br/>circuit breaker + retry + tool-timeout-seconds
-    CB->>CliSec: httpRequestCustomizer attaches auth header
-    alt backend in gateway.oauth2-backends (e.g. "deployment")
-        CliSec->>KC: getToken() (cached, refreshed 60s before expiry)
-        KC-->>CliSec: client-credentials access token
-    else static bearer backend
-        CliSec->>CliSec: attach gateway.static-auth-token
-    end
-    CliSec->>BE: MCP tools/call + X-Acting-User + X-Request-ID
-    alt backend unreachable / breaker OPEN / timeout
-        BE-->>CB: exception / CallNotPermittedException / no response in time
-        CB-->>RTC: fallback error surfaced to caller
-    else success
-        BE-->>CB: tool result JSON
-        CB-->>RTC: raw result
-        RTC->>Pii: redact(result)
-        Pii-->>RTC: redacted text + detected types
-        RTC->>Cap: cap(text, gateway.max-tool-result-chars)
-        Cap-->>RTC: possibly truncated text
-        RTC->>Audit: logInvocation(user, backend, tool, durationMs, success)
-        RTC->>Audit: ToolQualityRegistry.record(...)
-        RTC-->>Srv: final text result
-        Srv-->>C: JSON-RPC response
-    end
-```
+<img src="images/diagrams/readme-02-request-flow-end-to-end.jpg" width="1000" alt="Request flow, end to end">
 
 Two things worth calling out about this flow because they're easy to miss reading the code
 casually:

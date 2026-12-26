@@ -1,0 +1,67 @@
+%%{init:{'sequence':{'wrap':true,'width':188,'actorMargin':14}}}%%
+sequenceDiagram
+    autonumber
+    participant C as llm-mcp-client
+    participant Sec as GatewaySecurityConfig<br/>(OAuth2 resource server)
+    participant Filt as GatewayAuthContextFilter
+    participant Redis as Redis (rate limiter)
+    participant Srv as MCP server endpoint (/mcp)
+    participant RTC as ResilientToolCallback
+    participant Guard as PromptInjectionGuard
+    participant CB as CircuitBreaker + Retry
+    participant CliSec as McpClientSecurityConfig
+    participant KC as Keycloak (token cache)
+    participant BE as Backend MCP server
+    participant Pii as PiiRedactor
+    participant Cap as OutputSizeCapUtil
+    participant Audit as ToolAuditLog / ToolQualityRegistry
+
+    C->>Sec: POST /mcp  (JSON-RPC tools/call, Bearer JWT)
+    Sec->>Sec: validate issuer, signature,<br/>aud=mcp-gateway, scope=gateway-invoke
+    alt token invalid or missing required scope/audience
+        Sec-->>C: 401 / 403
+    end
+    Sec->>Filt: request authenticated
+    Filt->>Filt: read/generate X-Request-ID, put in MDC
+    Filt->>Filt: resolve acting user (JWT preferred_username/sub)
+    Filt->>Redis: INCR rl:mcp-gateway:{user}:{window}
+    alt over gateway.rate-limit-per-minute
+        Redis-->>Filt: count > limit
+        Filt-->>C: 429 Too Many Requests
+    end
+    Filt->>Srv: forward request (RequestContext set)
+    Srv->>RTC: dispatch to resolved ToolCallback.call(args)
+    RTC->>Guard: isInputSafe(toolInput, toolName)
+    alt injection pattern matched
+        Guard-->>RTC: false
+        RTC-->>C: error JSON, tool rejected (backend never called)
+    end
+    Guard-->>RTC: true
+    RTC->>Redis: INCR write:{user} (write-tool only)
+    alt over gateway.write-rate-limit-per-minute
+        RTC-->>C: error JSON, write rate limit exceeded
+    end
+    RTC->>CB: submit call on virtual thread, guarded by<br/>circuit breaker + retry + tool-timeout-seconds
+    CB->>CliSec: httpRequestCustomizer attaches auth header
+    alt backend in gateway.oauth2-backends (e.g. "deployment")
+        CliSec->>KC: getToken() (cached, refreshed 60s before expiry)
+        KC-->>CliSec: client-credentials access token
+    else static bearer backend
+        CliSec->>CliSec: attach gateway.static-auth-token
+    end
+    CliSec->>BE: MCP tools/call + X-Acting-User + X-Request-ID
+    alt backend unreachable / breaker OPEN / timeout
+        BE-->>CB: exception / CallNotPermittedException / no response in time
+        CB-->>RTC: fallback error surfaced to caller
+    else success
+        BE-->>CB: tool result JSON
+        CB-->>RTC: raw result
+        RTC->>Pii: redact(result)
+        Pii-->>RTC: redacted text + detected types
+        RTC->>Cap: cap(text, gateway.max-tool-result-chars)
+        Cap-->>RTC: possibly truncated text
+        RTC->>Audit: logInvocation(user, backend, tool, durationMs, success)
+        RTC->>Audit: ToolQualityRegistry.record(...)
+        RTC-->>Srv: final text result
+        Srv-->>C: JSON-RPC response
+    end
