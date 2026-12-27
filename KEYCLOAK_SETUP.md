@@ -62,10 +62,17 @@ The gateway needs its own client identity to call `deployment-service` on its ow
 <a id="4-wire-the-urls"></a>
 ## <span style="color:hsl(86,80%,58%)">4. <a name="h-04-wire-the-urls"><img src="images/icons/heading/KEYCLOAK_SETUP/04-wire-the-urls.svg" height="36" align="middle" alt="Wire the URLs"></a></span>
 
+<img src="images/tables/KEYCLOAK_SETUP/wire-the-urls.webp" width="700" alt="Table: Wire the URLs (Issuer URI, Token URI)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Wire the URLs -->
 | URL        | Used by                                                  | Property                                               | Points at                                          |
 |------------|----------------------------------------------------------|--------------------------------------------------------|----------------------------------------------------|
 | Issuer URI | This gateway (resource server)                           | `spring.security.oauth2.resourceserver.jwt.issuer-uri` | `.../realms/org-mcp`                               |
 | Token URI  | This gateway (OAuth2 client, calling deployment-service) | `gateway.oauth2.token-uri`                             | `.../realms/org-mcp/protocol/openid-connect/token` |
+
+</details>
 
 ```yaml
 # application.yaml (defaults shown; override via env vars in docker-compose.yml)
