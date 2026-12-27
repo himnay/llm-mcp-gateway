@@ -717,13 +717,14 @@ This gateway expects the backend MCP servers from `../llm-mcp` to be reachable (
 GATEWAY_OAUTH2_ENABLED=false ./mvnw spring-boot:run
 
 # full stack: this gateway + Redis + Prometheus + Grafana + Tempo
+./mvnw package -DskipTests      # the image takes the jar from target/
 docker compose up --build
 ```
 
 Grafana: http://localhost:3001 (admin/admin). Prometheus: http://localhost:9091.
 
-The Docker image (see `Dockerfile`) is a multi-stage, layered Spring Boot build
-(`sapmachine:27-jdk-ubuntu` → `tools` jarmode extract → `sapmachine:27-jre-ubuntu` runtime), runs as a
+The Docker image (see `Dockerfile`) takes the jar from `target/` and splits it into layers
+(`tools` jarmode, on `sapmachine:27-jre-ubuntu`), runs as a
 dedicated non-root `spring:spring` user, and ships its own `HEALTHCHECK` against
 `/actuator/health`.
 

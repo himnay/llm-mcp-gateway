@@ -2,17 +2,12 @@
 
 # Java 27 images: eclipse-temurin:27 wasn't on Docker Hub yet (Sept 2026), so these stages use
 # SapMachine 27, an OpenJDK build that is also a Docker Official Image.
-FROM sapmachine:27-jdk-ubuntu AS build
-WORKDIR /workspace
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN ./mvnw -B dependency:go-offline
-COPY src/ src/
-RUN ./mvnw -B clean package -DskipTests
-
+#
+# Build the jar first: ./mvnw package. It is not built in here, because the parent POM (super-pom) is
+# in no public Maven repository, so a build inside the image cannot find it.
 FROM sapmachine:27-jre-ubuntu AS extract
 WORKDIR /app
-COPY --from=build /workspace/target/*.jar app.jar
+COPY target/*.jar app.jar
 # Boot 3.3+/4 replaced -Djarmode=layertools with the 'tools' jarmode
 RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
 

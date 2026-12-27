@@ -21,7 +21,7 @@ services:
       - "4318:4318"   # OTLP HTTP  ← gateway sends traces here
     volumes:
       - ./observability/tempo.yml:/etc/tempo.yml:ro
-      - tempo-data:/tmp/tempo
+      - tempo-data:/var/tempo
   prometheus:
     image: prom/prometheus:latest
     container_name: mcp-gateway-prometheus
